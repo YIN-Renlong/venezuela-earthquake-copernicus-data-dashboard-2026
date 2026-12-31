@@ -15,10 +15,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" />
   <link rel="preconnect" href="https://server.arcgisonline.com" />
   <link rel="preconnect" href="https://tile.openstreetmap.org" />
-  <link rel="preconnect" href="https://a.basemaps.cartocdn.com" />
-  <link rel="preconnect" href="https://b.basemaps.cartocdn.com" />
-  <link rel="preconnect" href="https://c.basemaps.cartocdn.com" />
-  <link rel="preconnect" href="https://d.basemaps.cartocdn.com" />
+  <link rel="preconnect" href="https://tiles.openfreemap.org" />
   <link rel="preconnect" href="https://rapidmapping.emergency.copernicus.eu" />
   <link rel="preconnect" href="https://rapidmapping-viewer.s3.eu-west-1.amazonaws.com" />
 
@@ -32,7 +29,8 @@
     {
       "imports": {
         "./js/api.js": "./js/api.js?v=54c9c13",
-        "./js/config.js": "./js/config.js?v=54c9c13",
+        "./js/config.js": "./js/config.js?v=20261231-labels",
+        "./js/map.js": "./js/map.js?v=20261231-labels",
         "./js/state.js": "./js/state.js?v=54c9c13",
         "./js/ui.js": "./js/ui.js?v=54c9c13"
       }
@@ -121,12 +119,11 @@
 
         <label class="toggle-row sidebar-satellite-labels-row hidden">
           <input id="satellite-labels-toggle" type="checkbox" checked />
-          <span data-i18n="satelliteLabels">Mostrar nombres de calles sobre satélite</span>
+          <span data-i18n="satelliteLabels">Mostrar nombres de lugares y calles</span>
         </label>
 
         <p class="helper" data-i18n="basemapNote">
-          Prototipo: satélite por Esri; calles claras por CARTO/OpenStreetMap.
-          Para tráfico masivo, cambiar a un proveedor de teselas de producción.
+          Imágenes de satélite de Esri. Nombres de lugares y calles de OpenFreeMap y OpenMapTiles, con datos de OpenStreetMap.
         </p>
       </section>
 
@@ -264,8 +261,7 @@
         <details class="footer-basemap-note">
           <summary data-i18n="basemapNoteButton">Nota sobre el mapa base</summary>
           <p data-i18n="basemapNote">
-            Prototipo: satélite por Esri; calles claras por CARTO/OpenStreetMap.
-            Para tráfico masivo, cambiar a un proveedor de teselas de producción.
+            Imágenes de satélite de Esri. Nombres de lugares y calles de OpenFreeMap y OpenMapTiles, con datos de OpenStreetMap.
           </p>
         </details>
 

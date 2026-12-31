@@ -876,7 +876,7 @@ The dashboard currently includes:
 
 - Esri World Imagery satellite basemap
 - OpenStreetMap-based street basemap for prototype use
-- CARTO label tiles for street names over satellite mode
+- [OpenFreeMap](https://openfreemap.org/) vector labels for places and streets over satellite imagery, using OpenMapTiles and OpenStreetMap data
 
 ## Basemap note
 
@@ -901,7 +901,7 @@ This is important to respect public tile usage policies.
 - Public Copernicus EMSR884 activation API
 - Public Copernicus vector/GeoJSON/TileJSON layer data
 - Esri World Imagery
-- OpenStreetMap / CARTO tiles for prototype basemap context
+- OpenStreetMap street tiles and OpenFreeMap vector labels
 
 ## Local development
 

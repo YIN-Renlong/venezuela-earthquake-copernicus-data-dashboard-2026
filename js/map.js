@@ -63,6 +63,7 @@ export function createMapStyle() {
   return {
     version: 8,
     name: "Prototype satellite and OSM basemaps",
+    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
     sources: {
       "esri-world-imagery": {
         type: "raster",
@@ -85,18 +86,9 @@ export function createMapStyle() {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       },
 
-      "carto-dark-labels": {
-        type: "raster",
-        tiles: [
-          "https://a.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png",
-          "https://b.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png",
-          "https://c.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png",
-          "https://d.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png",
-        ],
-        tileSize: 256,
-        maxzoom: 19,
-        attribution:
-          '&copy; <a href="https://carto.com/attributions">CARTO</a> &copy; OpenStreetMap contributors',
+      openfreemap: {
+        type: "vector",
+        url: "https://tiles.openfreemap.org/planet",
       },
     },
 
@@ -128,11 +120,43 @@ export function createMapStyle() {
 
       {
         id: BASE_LAYER_IDS.labels,
-        type: "raster",
-        source: "carto-dark-labels",
-        layout: { visibility: "visible" },
+        type: "symbol",
+        source: "openfreemap",
+        "source-layer": "transportation_name",
+        minzoom: 12,
+        filter: ["has", "name"],
+        layout: {
+          "symbol-placement": "line",
+          "symbol-spacing": 380,
+          "text-field": "{name}",
+          "text-font": ["Noto Sans Regular"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 12, 10, 16, 13],
+          "text-padding": 5,
+        },
         paint: {
-          "raster-opacity": 0.9,
+          "text-color": "#f1f4f8",
+          "text-halo-color": "rgba(12, 21, 30, 0.88)",
+          "text-halo-width": 1.4,
+        },
+      },
+      {
+        id: BASE_LAYER_IDS.places,
+        type: "symbol",
+        source: "openfreemap",
+        "source-layer": "place",
+        minzoom: 5,
+        filter: ["in", "class", "city", "town", "village", "suburb", "neighbourhood"],
+        layout: {
+          "text-field": "{name}",
+          "text-font": ["Noto Sans Bold"],
+          "text-size": ["match", ["get", "class"], "city", 17, "town", 15, 12],
+          "text-padding": 9,
+          "symbol-sort-key": ["match", ["get", "class"], "city", 1, "town", 2, 3],
+        },
+        paint: {
+          "text-color": "#ffffff",
+          "text-halo-color": "rgba(10, 20, 29, 0.92)",
+          "text-halo-width": 1.6,
         },
       },
     ],
@@ -160,6 +184,7 @@ export function setBasemap(mode) {
 
   const showLabels = state.currentBasemap === "satellite" && state.satelliteLabelsEnabled;
   setLayerVisibility(BASE_LAYER_IDS.labels, showLabels);
+  setLayerVisibility(BASE_LAYER_IDS.places, showLabels);
 
   moveLabelsToTop();
   applyLayerVisibility();
@@ -180,6 +205,7 @@ export function moveLabelsToTop() {
 
   try {
     state.map.moveLayer(BASE_LAYER_IDS.labels);
+    state.map.moveLayer(BASE_LAYER_IDS.places);
   } catch {
     // Ignore layer-order errors.
   }
