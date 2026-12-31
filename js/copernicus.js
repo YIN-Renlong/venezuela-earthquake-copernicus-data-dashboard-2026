@@ -411,6 +411,15 @@ export function chooseAoiProduct(aoi) {
     .filter(productHasUsefulLayers)
     .sort((a, b) => scoreProductForCard(b) - scoreProductForCard(a));
 
+  // Prefer Monitoring 1 for Caraballeda while it has published vector layers.
+  if (Number(aoi?.number) === 12) {
+    const monitoringOne = useful.find(product =>
+      product.type === "GRA" && product.monitoring && Number(product.monitoringNumber) === 1 &&
+      getOfficialProductStatusCode(product) === "F" && productHasVectorLayers(product)
+    );
+    if (monitoringOne) return monitoringOne;
+  }
+
   if (useful.length) {
     return useful[0];
   }
@@ -428,18 +437,13 @@ export function getProductsSortedForAoi(aoi) {
   return products.sort((a, b) => scoreProductForCard(b) - scoreProductForCard(a));
 }
 
-export function parseSelectedProductKeys(products = []) {
+export function parseSelectedProductKeys(products = [], aoiNumber) {
   const list = Array.isArray(products) ? products : [];
   const useful = list.filter(productHasUsefulLayers);
   const raw = String(state.selectedProductKey || "").trim();
 
   if (raw === PRODUCT_ALL_KEY || raw.toLowerCase() === "all") {
     return useful.map(getProductKey);
-  }
-
-  if (!raw) {
-    const fallback = chooseAoiProduct({ products: list }) || list[0] || null;
-    return fallback ? [getProductKey(fallback)] : [];
   }
 
   const wanted = raw
@@ -455,7 +459,7 @@ export function parseSelectedProductKeys(products = []) {
     return valid;
   }
 
-  const fallback = chooseAoiProduct({ products: list }) || list[0] || null;
+  const fallback = chooseAoiProduct({ number: aoiNumber, products: list });
   return fallback ? [getProductKey(fallback)] : [];
 }
 
@@ -465,7 +469,7 @@ export function selectedProductKeyString(keys = []) {
 
 export function getSelectedProductsForAoi(aoi, products = getProductsSortedForAoi(aoi)) {
   const list = Array.isArray(products) ? products : [];
-  const selectedKeys = new Set(parseSelectedProductKeys(list));
+  const selectedKeys = new Set(parseSelectedProductKeys(list, aoi.number));
 
   return list.filter((product) => selectedKeys.has(getProductKey(product)));
 }

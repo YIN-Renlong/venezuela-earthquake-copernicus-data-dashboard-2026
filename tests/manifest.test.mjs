@@ -4,7 +4,8 @@ import test from "node:test";
 import { isUsableManifest } from "../js/api.js";
 import { COPERNICUS_API_URL } from "../js/config.js";
 import {
-  extractCogLayersFromProduct, extractLayerUrlsFromProduct, getAllAois,
+  chooseAoiProduct, extractCogLayersFromProduct, extractLayerUrlsFromProduct,
+  getAllAois, getSelectedProductsForAoi,
 } from "../js/copernicus.js";
 import { state } from "../js/state.js";
 import { renderAoiList } from "../js/ui.js";
@@ -42,6 +43,36 @@ test("the archive retains all original areas, assessments and source images", ()
     assert.equal(cards.match(/aria-disabled="false"/g).length, 13);
     for (const aoi of aois) assert.ok(cards.includes(aoi.name));
   }
+});
+
+test("Caraballeda opens on Monitoring 1 and still allows other products", t => {
+  const aois = getAllAois(snapshot);
+  const caraballeda = aois.find(aoi => aoi.number === 12);
+  const previous = { ...state };
+  t.after(() => Object.assign(state, previous));
+  state.els = { aoiList: {} };
+  state.selectedAoiNumber = 12;
+  state.selectedProductKey = "";
+  const selectedIds = () => getSelectedProductsForAoi(caraballeda).map(p => p.id);
+
+  assert.equal(chooseAoiProduct(caraballeda).id, 2618);
+  assert.deepEqual(selectedIds(), [2618]);
+  renderAoiList(aois);
+  const cards = state.els.aoiList.innerHTML;
+  assert.match(cards, /12 Caraballeda<\/strong>\s*<small>Grading Monitoring 1/);
+  assert.match(cards, /data-product-key="2618"\s+checked/);
+  assert.doesNotMatch(cards, /data-product-key="2625"\s+checked/);
+
+  state.selectedProductKey = "2625";
+  assert.deepEqual(selectedIds(), [2625]);
+  state.selectedProductKey = "2618,2625";
+  assert.deepEqual(selectedIds().sort(), [2618, 2625]);
+  state.selectedProductKey = "unknown";
+  assert.deepEqual(selectedIds(), [2618]);
+
+  const withoutFirst = caraballeda.products.filter(p => p.id !== 2618);
+  assert.equal(chooseAoiProduct({ ...caraballeda, products: withoutFirst }).id, 2625);
+  assert.equal(chooseAoiProduct({ ...caraballeda, number: 13 }).id, 2625);
 });
 
 test("missing, duplicate or malformed entries cannot overwrite the directory", () => {

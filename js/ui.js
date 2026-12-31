@@ -543,7 +543,7 @@ function renderInlineProductOptions(aoi) {
     return "";
   }
 
-  const selectedKeys = new Set(parseSelectedProductKeys(products));
+  const selectedKeys = new Set(parseSelectedProductKeys(products, aoi.number));
 
   const productRows = products.map((product) => {
     const productKey = getProductKey(product);
