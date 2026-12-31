@@ -13,6 +13,8 @@ import {
 } from "./utils.js";
 
 const JSON_DOCUMENT_MEMORY_CACHE = new Map();
+const SNAPSHOT_URL = new URL("../data/emsr884-manifest.json", import.meta.url);
+let fallback = null;
 
 let apiUiHandlers = {
   showStatusProgress: () => {},
@@ -41,6 +43,62 @@ export function isPotentiallyLargeCopernicusLayer(kind, url) {
   );
 }
 
+// Never let an empty response or a partial activation replace the original AOIs.
+export function isUsableManifest(manifest) {
+  const activation = manifest?.results?.[0];
+  const aois = activation?.aois;
+  if (activation?.code !== "EMSR884" || manifest.results.length !== 1 || !Array.isArray(aois)) {
+    return false;
+  }
+
+  const numbers = new Set();
+  for (const aoi of aois) {
+    if (!Number.isInteger(aoi?.number) || numbers.has(aoi.number) ||
+        !aoi.name || !aoi.extent || !Array.isArray(aoi.products) || !aoi.products.length) {
+      return false;
+    }
+    if (aoi.products.some((product) =>
+      !product?.version?.statusCode ||
+      !Array.isArray(product.layers) || product.layers.some(layer => !layer?.name) ||
+      !Array.isArray(product.images) || product.images.some(image => !image)
+    )) return false;
+    numbers.add(aoi.number);
+  }
+  for (let number = 0; number <= 12; number++) {
+    if (!numbers.has(number)) return false;
+  }
+  return true;
+}
+
+async function getFallbackManifest(cached) {
+  // Prefer the closed activation to a browser cache from the response phase.
+  let snapshot;
+  try {
+    snapshot = await fetchJsonDocument(SNAPSHOT_URL, "EMSR884 snapshot", {
+      fetchCache: "default",
+    });
+    if (!isUsableManifest(snapshot) || !Number.isFinite(Date.parse(snapshot.snapshotDate))) {
+      throw new Error("Invalid EMSR884 snapshot.");
+    }
+  } catch (error) {
+    if (!cached) throw error;
+    console.warn("Could not load the EMSR884 snapshot:", error);
+    snapshot = null;
+  }
+
+  if (cached && (!snapshot || Date.parse(cached.checkedAt) > Date.parse(snapshot.snapshotDate))) {
+    return {
+      manifest: cached.manifest,
+      checkedAt: cached.checkedAt,
+      fromCache: true,
+      stale: true,
+      cacheAgeMs: Date.now() - Date.parse(cached.checkedAt),
+    };
+  }
+
+  return { manifest: snapshot, snapshotDate: snapshot.snapshotDate };
+}
+
 export async function getCachedCopernicusManifest() {
   const now = Date.now();
   const cached = readCachedManifest();
@@ -56,8 +114,17 @@ export async function getCachedCopernicusManifest() {
     };
   }
 
+  // Don't repeat a blocked cross-origin request on every city change.
+  if (!forceRefresh && fallback?.expiresAt > now) return fallback.info;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
   try {
-    const manifest = await fetchJsonDocument(COPERNICUS_API_URL, "Copernicus manifest");
+    const manifest = await fetchJsonDocument(COPERNICUS_API_URL, "Copernicus manifest", {
+      signal: controller.signal,
+    });
+    if (!isUsableManifest(manifest)) throw new Error("Incomplete EMSR884 manifest.");
+    fallback = null;
     const checkedAt = new Date().toISOString();
 
     writeCachedManifest({
@@ -65,8 +132,6 @@ export async function getCachedCopernicusManifest() {
       checkedAt,
       expiresAt: now + COPERNICUS_CACHE_TTL_MS,
     });
-
-    clearForceRefreshUrlParam();
 
     return {
       manifest,
@@ -76,19 +141,13 @@ export async function getCachedCopernicusManifest() {
       cacheAgeMs: 0,
     };
   } catch (error) {
-    if (cached) {
-      console.warn("Using stale cached Copernicus manifest because live fetch failed:", error);
-
-      return {
-        manifest: cached.manifest,
-        checkedAt: cached.checkedAt,
-        fromCache: true,
-        stale: true,
-        cacheAgeMs: now - new Date(cached.checkedAt).getTime(),
-      };
-    }
-
-    throw error;
+    console.warn("Live EMSR884 manifest unavailable, using saved metadata:", error);
+    const info = await getFallbackManifest(cached);
+    fallback = { info, expiresAt: now + COPERNICUS_CACHE_TTL_MS };
+    return info;
+  } finally {
+    clearTimeout(timeout);
+    clearForceRefreshUrlParam();
   }
 }
 
@@ -102,7 +161,8 @@ export function readCachedManifest() {
 
     const parsed = JSON.parse(raw);
 
-    if (!parsed || !parsed.manifest || !parsed.checkedAt || !parsed.expiresAt) {
+    if (!isUsableManifest(parsed?.manifest) || !Number.isFinite(Date.parse(parsed.checkedAt)) ||
+        !Number.isFinite(parsed.expiresAt)) {
       return null;
     }
 
@@ -243,6 +303,7 @@ export async function fetchJsonDocument(url, label, options = {}) {
     const response = await fetch(requestUrl, {
       method: "GET",
       mode: "cors",
+      signal: options.signal,
       cache: options.fetchCache || (cacheDocument ? "force-cache" : "no-store"),
       headers: {
         Accept: "application/json, application/geo+json, application/tilejson, */*",

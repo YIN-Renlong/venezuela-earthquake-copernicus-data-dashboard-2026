@@ -43,7 +43,6 @@ import {
 
 import {
   applyLanguage,
-  getAoiCardStatusText,
   initDomRefs,
   installMobileSidebarCloseButton,
   maybeShowLargeLayerDownloadNotice,
@@ -63,6 +62,9 @@ import {
 } from "./ui.js";
 
 import { setCogUiHandlers } from "./cog-renderer.js";
+
+let pendingSelection = false;
+let mapUnavailable = false;
 
 document.addEventListener("DOMContentLoaded", () => {
   state.selectedAoiNumber = getInitialAoiNumber();
@@ -89,29 +91,49 @@ document.addEventListener("DOMContentLoaded", () => {
   installMobileSidebarCloseButton();
 
   applyLanguage(state.currentLang);
-  setStatus("loading", t("loadingTitle"), t("loadingText"), false);
-
+  // The directory and product details are useful even without WebGL or basemap tiles.
+  loadAoi();
   waitForMapLibreThenInit();
 });
 
 function waitForMapLibreThenInit() {
-  if (window.maplibregl) {
-    initMap(async () => {
-      await loadAoi(state.selectedAoiNumber);
-    });
-    return;
+  const timeout = setTimeout(showMapError, 15000);
+
+  function showMapError() {
+    clearTimeout(timeout);
+    mapUnavailable = true;
+    setStatus("error", t("mapUnavailable"), t("mapUnavailableText"), true);
   }
 
-  setTimeout(waitForMapLibreThenInit, 50);
+  function startMap() {
+    try {
+      initMap(() => {
+        clearTimeout(timeout);
+        mapUnavailable = false;
+        // If the manifest is still in flight, loadAoi will draw the map itself.
+        if (!state.isLoading && state.latestSelectedProductInfo) {
+          loadAoi(state.selectedAoiNumber, state.latestSelectedProductInfo);
+        }
+      });
+    } catch (error) {
+      console.warn("Map initialisation failed:", error);
+      showMapError();
+    }
+  }
+
+  if (window.maplibregl) return startMap();
+  const script = document.getElementById("maplibre-script");
+  script.addEventListener("load", startMap, { once: true });
+  script.addEventListener("error", showMapError, { once: true });
 }
 
-async function getCopernicusLayerInfo(aoiNumber = state.selectedAoiNumber) {
+function getCopernicusLayerInfo(aoiNumber, manifestInfo) {
   const overrides = cleanOverrideUrls();
 
-  const manifestInfo = await getCachedCopernicusManifest();
   const manifest = manifestInfo.manifest;
 
   state.latestAois = getAllAois(manifest);
+  state.snapshotDate = manifestInfo.snapshotDate || "";
   renderAoiList(state.latestAois);
 
   const aoi = findAoiByNumber(manifest, aoiNumber);
@@ -236,29 +258,37 @@ async function getCopernicusLayerInfo(aoiNumber = state.selectedAoiNumber) {
   };
 }
 
-async function loadAoi(aoiNumber = state.selectedAoiNumber) {
-  if (!state.mapReady || state.isLoading) return;
-
+async function loadAoi(aoiNumber = state.selectedAoiNumber, preparedInfo = null) {
   const nextAoiNumber = Number(aoiNumber);
   state.selectedAoiNumber = Number.isFinite(nextAoiNumber)
     ? nextAoiNumber
     : state.selectedAoiNumber;
 
+  if (state.isLoading) {
+    pendingSelection = true;
+    return;
+  }
   state.isLoading = true;
 
-  state.latestDataStatusMeta = {};
-  state.latestSelectedProductInfo = null;
-  renderDataStatusPanel();
+  if (!preparedInfo) {
+    state.latestDataStatusMeta = {};
+    state.latestSelectedProductInfo = null;
+    renderDataStatusPanel();
+  }
 
-  setStatus("loading", t("loadingTitle"), t("loadingText"), false);
+  if (!mapUnavailable) setStatus("loading", t("loadingTitle"), t("loadingText"), false);
 
   try {
-    clearCopernicusDataLayers();
-
-    const info = await getCopernicusLayerInfo(state.selectedAoiNumber);
+    let info = preparedInfo;
+    if (!info) {
+      const manifestInfo = await getCachedCopernicusManifest();
+      if (pendingSelection) return;
+      info = getCopernicusLayerInfo(state.selectedAoiNumber, manifestInfo);
+    }
     state.latestSelectedProductInfo = info;
+    if (!state.mapReady) return;
 
-    renderAoiList(state.latestAois);
+    clearCopernicusDataLayers();
     fitAoiExtent(info.aoi);
     showAoiExtent(info.aoi);
 
@@ -277,6 +307,7 @@ async function loadAoi(aoiNumber = state.selectedAoiNumber) {
     const results = [];
 
     for (const [kind, url, product] of layerJobs) {
+      if (pendingSelection) return;
       try {
         maybeShowLargeLayerDownloadNotice(kind, url);
         const value = await addCopernicusLayer(kind, url, product);
@@ -297,6 +328,11 @@ async function loadAoi(aoiNumber = state.selectedAoiNumber) {
     applyLayerVisibility();
 
     const hasSourceImages = Array.isArray(info.cogLayers) && info.cogLayers.length > 0;
+
+    if (loadedCount === 0 && layerJobs.length > 0) {
+      setStatus("error", t("unavailableTitle"), t("unavailableText"), true);
+      return;
+    }
 
     if (loadedCount === 0 && !hasSourceImages) {
       console.warn("Copernicus layer load results:", results);
@@ -325,11 +361,11 @@ async function loadAoi(aoiNumber = state.selectedAoiNumber) {
 
     const statusMessage = loadedCount > 0
       ? t("loadedText")
-      : `${t("sourceImageOnly")} — ${t("loadedText")}`;
+      : t("noDisplayableLayers");
 
     setStatus(
       "success",
-      t("loadedTitle"),
+      loadedCount > 0 ? t("loadedTitle") : t("sourceImageOnly"),
       `${formatAoiLabel(info.aoi)} · ${formatProductListLabel(info.products || []) || getProductLabel(info.product)} — ${statusMessage}`,
       false
     );
@@ -341,6 +377,9 @@ async function loadAoi(aoiNumber = state.selectedAoiNumber) {
     }, 5500);
   } catch (error) {
     console.error(error);
+    if (!state.latestAois.length && state.els.aoiList) {
+      state.els.aoiList.textContent = t("unavailableTitle");
+    }
 
     setStatus(
       "error",
@@ -350,5 +389,9 @@ async function loadAoi(aoiNumber = state.selectedAoiNumber) {
     );
   } finally {
     state.isLoading = false;
+    if (pendingSelection) {
+      pendingSelection = false;
+      loadAoi();
+    }
   }
 }

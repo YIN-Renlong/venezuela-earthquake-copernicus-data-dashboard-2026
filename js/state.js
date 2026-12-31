@@ -25,6 +25,7 @@ export const state = {
   selectedProductKey: "",
 
   latestAois: [],
+  snapshotDate: "",
   currentProductOptions: [],
   latestDataStatusMeta: {},
   latestSelectedProductInfo: null,

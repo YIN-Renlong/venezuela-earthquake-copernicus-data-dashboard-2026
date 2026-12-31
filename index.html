@@ -26,7 +26,7 @@
   <link rel="icon" href="./favicon.ico" sizes="any" />
   <link rel="stylesheet" href="style.css" />
 
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
+  <script id="maplibre-script" src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" async></script>
   <script type="module" src="./js/main.js"></script>
 </head>
 
@@ -72,14 +72,9 @@
 
       <section class="panel">
         <h2 data-i18n="areasTitle">Áreas de interés</h2>
+        <p id="aoi-snapshot" class="helper hidden"></p>
         <div id="aoi-list" class="aoi-list">
-          <button class="aoi-card active-aoi" type="button" data-aoi-number="2">
-            <span class="status-dot green" aria-hidden="true"></span>
-            <span class="aoi-card-text">
-              <strong>02 Caracas</strong>
-              <small data-i18n="caracasStatus">Activo — datos satelitales disponibles</small>
-            </span>
-          </button>
+          <p class="helper" data-i18n="loadingAreas">Cargando áreas…</p>
         </div>
       </section>
 
@@ -166,7 +161,7 @@
 
           <div class="data-row">
             <span class="data-label" data-i18n="aoiProduct">Área / producto</span>
-            <strong id="data-product" class="data-value">Caracas AOI02</strong>
+            <strong id="data-product" class="data-value">—</strong>
           </div>
 
           <div class="data-row">

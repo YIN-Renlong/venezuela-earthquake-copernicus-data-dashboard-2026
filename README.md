@@ -34,11 +34,21 @@ Always follow local authorities, emergency services, and official humanitarian c
 
 Copernicus damage classes are remote satellite assessments. They may require field verification and may not reflect the latest ground conditions.
 
-## Current activation coverage (27 June 2026)
+## Activation coverage
 
-The dashboard reads AOIs dynamically from the EMSR884 manifest.
+Copernicus lists EMSR884 as **closed**. On 31 December 2026 the official catalogue contained 13 areas of interest and 21 products. All areas remain selectable. A missing grading product does not establish that an area was undamaged.
 
-Current AOIs listed by the activation include:
+| Published assessments | Areas of interest |
+| --- | --- |
+| Ground movement | 00 Central Coastal Venezuela |
+| Grading, including monitoring where available | 02 Caracas, 05 Santa Cruz, 06 Moron, 08 San Felipe, 12 Caraballeda |
+| Source imagery only, grading not produced | 01 Petare, 03 Antimano, 04 Maracay, 07 Puerto Cabello, 09 Valencia, 10 Guacara, 11 Villa de Cura |
+
+The dashboard loads the list independently of the map. It checks the official API and keeps a valid response in the browser for 30 minutes. If that request fails, times out or omits an original area, the dashboard uses the [archived catalogue](data/emsr884-manifest.json) or a more recent valid browser copy. A label above the list identifies the archived catalogue and its capture date. The acquisition and delivery dates belong to the original products. The map still downloads the selected layers and imagery from Copernicus.
+
+### Historical status on 27 June 2026
+
+The following entries record the early response and include the estimates available at the time.
 
 * **AOI00 Central Coastal Venezuela**
   * Ground Movement: ✅ Completed (situation as of 25/06/2026, 22:42 (UTC))
@@ -72,15 +82,13 @@ Current AOIs listed by the activation include:
   * Grading Monitoring 1: 🔄 In progress (27/06/2026 early morning (UTC))
   * Grading: ✅ Completed (situation as of 26/06/2026, 10:00 (UTC))
 
-AOIs with published public vector layers are shown as available. AOIs that are planned, in progress, waiting confirmation, or not produced are shown as placeholders until Copernicus publishes usable public layers.
+The initial dashboard showed placeholders for areas without public vector layers.
 
-At the time of this update, completed public grading vector layers are available for:
+The dashboard initially displayed completed vector layers for the following areas.
 
 - **AOI00 Central Coastal Venezuela** (Ground Movement)
 - **AOI02 Caracas** (Grading)
 - **AOI06 Moron** (Grading)
-
-This can change as Copernicus updates the official activation.
 
 ## Data source
 
@@ -96,7 +104,7 @@ Copernicus EMS Rapid Mapping website:
 https://rapidmapping.emergency.copernicus.eu/
 ```
 
-The dashboard reads the live public activation manifest from Copernicus and then selects public layer URLs from the AOI product metadata.
+The dashboard selects public layer URLs from the AOI product metadata.
 
 
 
@@ -108,7 +116,7 @@ This project uses the official public Copernicus EMS Rapid Mapping activation en
 https://rapidmapping.emergency.copernicus.eu/backend/dashboard-api/public-activations/?code=EMSR884
 ```
 
-The dashboard does **not** use local downloaded files in production. Local ZIP/JSON files were only used during development to understand the schema and verify layer attributes. The live dashboard reads the official Copernicus manifest and layer URLs from the public API.
+The archived catalogue contains a subset of the public Copernicus EMSR884 response. It preserves AOI boundaries, product identifiers, statuses, timestamps and source URLs. To verify the catalogue and fallback behaviour, run `node --test tests/manifest.test.mjs` with Node.js 22.7 or newer.
 
 ### High-level API structure
 
@@ -688,7 +696,7 @@ Future contributors should avoid:
 - presenting this dashboard as an emergency response or evacuation tool
 - mixing not-analysed features into no-damage categories
 - collecting personal, rescue, casualty, or medical data
-- depending on local downloaded files for the production dashboard
+- presenting an archived catalogue as a live API response
 - assuming layer schemas will never change
 
 If Copernicus changes layer field names or styling rules, inspect the official `json` and `sld` files again and update the dashboard filters accordingly.

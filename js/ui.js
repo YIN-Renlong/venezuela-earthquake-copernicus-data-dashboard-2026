@@ -70,6 +70,7 @@ export function initDomRefs() {
   state.els.retry = document.getElementById("retry-btn");
   state.els.labelsToggle = document.getElementById("satellite-labels-toggle");
   state.els.aoiList = document.getElementById("aoi-list");
+  state.els.aoiSnapshot = document.getElementById("aoi-snapshot");
   state.els.productPanel = document.getElementById("product-selector-panel");
   state.els.productList = document.getElementById("product-list");
 
@@ -224,6 +225,10 @@ export function setupUiEvents(loadAoi) {
 
   if (state.els.retry) {
     state.els.retry.addEventListener("click", () => {
+      if (!state.mapReady) {
+        window.location.reload();
+        return;
+      }
       loadAoi(state.selectedAoiNumber);
     });
   }
@@ -496,8 +501,8 @@ export function getAoiCardStatusText(product) {
   }
 
   const time =
-    product?.expectedDelivery ||
     product?.version?.deliveryTime ||
+    product?.expectedDelivery ||
     "";
 
   if (time) {
@@ -576,6 +581,13 @@ export function renderAoiList(aois = state.latestAois) {
     return;
   }
 
+  if (state.els.aoiSnapshot) {
+    state.els.aoiSnapshot.classList.toggle("hidden", !state.snapshotDate);
+    state.els.aoiSnapshot.textContent = state.snapshotDate
+      ? `${t("archiveLabel")} · ${state.snapshotDate}`
+      : "";
+  }
+
   state.els.aoiList.innerHTML = aois
     .map((aoi) => {
       const product = chooseAoiProduct(aoi);
@@ -651,6 +663,7 @@ export function updateDataStatusPanel(partial) {
 }
 
 function formatCacheStatus(meta) {
+  if (state.snapshotDate) return t("archiveLabel");
   if (!meta.lastChecked) {
     return "—";
   }
