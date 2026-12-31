@@ -27,7 +27,18 @@
   <link rel="stylesheet" href="style.css" />
 
   <script id="maplibre-script" src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" async></script>
-  <script type="module" src="./js/main.js"></script>
+  <!-- Keep the updated modules together for returning GitHub Pages visitors. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "./js/api.js": "./js/api.js?v=54c9c13",
+        "./js/config.js": "./js/config.js?v=54c9c13",
+        "./js/state.js": "./js/state.js?v=54c9c13",
+        "./js/ui.js": "./js/ui.js?v=54c9c13"
+      }
+    }
+  </script>
+  <script type="module" src="./js/main.js?v=54c9c13"></script>
 </head>
 
 <body>
